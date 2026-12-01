@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Intervals">
+<meta name="theme-color" content="#0d0f10">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<title>Interval Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, sport
+   IDEA a gym wall clock: huge condensed digits, colour-coded by phase so you can read it across the room
+   PICTURE the ring dial with countdown, plus a strip of every work/rest block in the session
+   COLOUR near-black ground, work = signal red-orange, rest = mint, prep = yellow
+   TYPE Barlow Condensed 800 + Barlow
+   LAYOUT one column: dial, controls, timeline, settings; settings fold away while running */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#0d0f10);--panel:light-dark(#ffffff,#171a1c);--ink:light-dark(#111314,#f3f4f2);--mute:light-dark(#5d6466,#98a0a3);--line:light-dark(#dcdedb,#2a2f32);--work:#ff4b1f;--rest:light-dark(#0a9e72,#2fd59c);--prep:light-dark(#c99400,#ffc61a);--done:light-dark(#3b5bdb,#7c95ff);--ph:var(--prep)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding-block:max(14px,env(safe-area-inset-top,0px)) 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font:800 34px/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin:0}
+.total{color:var(--mute);font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dial{position:relative;width:min(100%,380px,52svh);aspect-ratio:1;margin:14px auto 6px}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.trk{fill:none;stroke:var(--line);stroke-width:14}
+.arc{fill:none;stroke:var(--ph);stroke-width:14;stroke-linecap:round;transition:stroke .3s}
+.face{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.phase{font:800 clamp(26px,8vw,40px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--ph)}
+.time{font:800 clamp(76px,26vw,132px)/.95 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.round{color:var(--mute);font-size:17px;font-weight:600}
+.next{text-align:center;color:var(--mute);font-size:15px;min-height:22px}
+.ctl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;margin:14px 0}
+button{font:600 17px Barlow,sans-serif;border:0;border-radius:14px;min-height:56px;cursor:pointer;color:var(--ink);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid var(--ph);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+#go{background:var(--ph);color:#111;font:800 24px "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;box-shadow:none}
+.strip{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin-bottom:20px}
+.strip i{display:block;height:100%;opacity:.3;position:relative}
+.strip i.on{opacity:1}.strip i.past{opacity:.85}
+.strip i.w{background:var(--work)}.strip i.r{background:var(--rest)}.strip i.p{background:var(--prep)}.strip i.s{background:var(--done)}
+.card{background:var(--panel);border-radius:18px;box-shadow:inset 0 0 0 1px var(--line);padding:6px 14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row b{font-weight:600;display:flex;align-items:center;gap:8px}
+.row b::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c,var(--mute))}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:46px;min-height:44px;font-size:22px;border-radius:12px}
+.step output{width:4.2em;text-align:center;font:800 26px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.presets button{min-height:40px;padding:0 14px;font-size:15px;border-radius:20px}
+.presets button.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+h2{font:800 22px "Barlow Condensed",sans-serif;margin:0 0 10px;letter-spacing:.01em}
+.opts{display:flex;flex-wrap:wrap;gap:18px;margin:14px 2px 0;color:var(--mute);font-size:15px}
+.opts label{display:flex;align-items:center;gap:8px;min-height:32px}
+.opts input{width:20px;height:20px;accent-color:var(--work)}
+.note{color:var(--mute);font-size:13px;margin:16px 2px 0}
+body.run .setup{display:none}
+body.flash{animation:fl .5s}
+@keyframes fl{0%{background:var(--ph)}100%{background:var(--bg)}}
+@media(prefers-reduced-motion:reduce){body.flash{animation:none}.arc{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header><h1>Interval Timer</h1><span class="total" id="total"></span></header>
+
+  <div class="dial">
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="trk" cx="100" cy="100" r="90"/><circle class="arc" id="arc" cx="100" cy="100" r="90"/></svg>
+    <div class="face" aria-live="polite">
+      <div class="phase" id="phase">Ready</div>
+      <div class="time" id="time">0:00</div>
+      <div class="round" id="round"></div>
+    </div>
+  </div>
+  <div class="next" id="next"></div>
+
+  <div class="ctl">
+    <button id="reset" aria-label="Reset">Reset</button>
+    <button id="go">Start</button>
+    <button id="skip" aria-label="Skip to next interval">Skip</button>
+  </div>
+
+  <div class="strip" id="strip"></div>
+
+  <div class="setup">
+    <h2>Presets</h2>
+    <div class="presets" id="presets"></div>
+    <div class="card" id="card"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="snd" checked> Beeps</label>
+      <label><input type="checkbox" id="vib" checked> Vibrate</label>
+      <label><input type="checkbox" id="voice"> Voice cues</label>
+    </div>
+    <p class="note">Settings are remembered on this device.</p>
+  </div>
+</div>
+
+<script>
+{
+const F=[
+  {k:'prep',l:'Get ready',c:'--prep',min:0,max:60,st:5,t:1},
+  {k:'work',l:'Work',c:'--work',min:5,max:600,st:5,t:1},
+  {k:'rest',l:'Rest',c:'--rest',min:0,max:600,st:5,t:1},
+  {k:'rounds',l:'Rounds',min:1,max:50,st:1},
+  {k:'sets',l:'Sets',min:1,max:10,st:1},
+  {k:'setRest',l:'Rest between sets',c:'--done',min:0,max:600,st:15,t:1}
+];
+const PRE=[
+  {n:'Tabata 20/10',v:{prep:10,work:20,rest:10,rounds:8,sets:1,setRest:60}},
+  {n:'30/30',v:{prep:10,work:30,rest:30,rounds:10,sets:1,setRest:60}},
+  {n:'40/20',v:{prep:10,work:40,rest:20,rounds:8,sets:3,setRest:60}},
+  {n:'45/15',v:{prep:10,work:45,rest:15,rounds:6,sets:3,setRest:90}},
+  {n:'EMOM 10',v:{prep:10,work:60,rest:0,rounds:10,sets:1,setRest:0}},
+  {n:'Sprints',v:{prep:15,work:15,rest:45,rounds:10,sets:1,setRest:0}}
+];
+let cfg={...PRE[2].v};
+try{const s=JSON.parse(localStorage.getItem('ivt-cfg'));if(s&&s.work)cfg={...cfg,...s}}catch(e){}
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.max(0,Math.ceil(s));const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
+const fmtV=(f,v)=>f.t?(v>=60?fmt(v):v+'s'):v;
+const C=2*Math.PI*90;$('arc').style.strokeDasharray=C;
+
+let segs=[],idx=-1,endAt=0,remain=0,running=false,timer=null,lastBeep=null;
+
+function build(){
+  segs=[];
+  if(cfg.prep)segs.push({p:'prep',d:cfg.prep,lab:'Get ready'});
+  for(let s=1;s<=cfg.sets;s++){
+    for(let r=1;r<=cfg.rounds;r++){
+      segs.push({p:'work',d:cfg.work,r,s});
+      if(cfg.rest&&r<cfg.rounds)segs.push({p:'rest',d:cfg.rest,r,s});
+    }
+    if(s<cfg.sets&&cfg.setRest)segs.push({p:'setRest',d:cfg.setRest,s});
+  }
+  const tot=segs.reduce((a,b)=>a+b.d,0);
+  $('total').textContent='Total '+fmt(tot);
+  $('strip').innerHTML=segs.map(g=>`<i class="${{prep:'p',work:'w',rest:'r',setRest:'s'}[g.p]}" style="flex:${g.d}"></i>`).join('');
+}
+const NAME={prep:'Get ready',work:'Work',rest:'Rest',setRest:'Set break',done:'Done'};
+const COL={prep:'--prep',work:'--work',rest:'--rest',setRest:'--done',done:'--done'};
+
+function setPhase(p){document.documentElement.style.setProperty('--ph',`var(${COL[p]})`)}
+
+function renderCard(){
+  $('card').innerHTML=F.map(f=>`<div class="row" style="--c:${f.c?`var(${f.c})`:'var(--mute)'}"><b>${f.l}</b><div class="step"><button data-k="${f.k}" data-d="-1" aria-label="Decrease ${f.l}">−</button><output id="o-${f.k}">${fmtV(f,cfg[f.k])}</output><button data-k="${f.k}" data-d="1" aria-label="Increase ${f.l}">+</button></div></div>`).join('');
+  $('presets').innerHTML=PRE.map((p,i)=>`<button data-p="${i}" class="${F.every(f=>p.v[f.k]===cfg[f.k])?'sel':''}">${p.n}</button>`).join('');
+}
+function save(){try{localStorage.setItem('ivt-cfg',JSON.stringify(cfg))}catch(e){}}
+
+let hold=null;
+function bump(k,d){
+  const f=F.find(x=>x.k===k);let st=f.st;
+  if(f.t&&cfg[k]+d*st>120)st=15;
+  cfg[k]=Math.min(f.max,Math.max(f.min,cfg[k]+d*st));
+  save();renderCard();build();idle();
+}
+$('card').addEventListener('pointerdown',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const k=b.dataset.k,d=+b.dataset.d;bump(k,d);
+  let n=0;hold=setInterval(()=>{if(++n>3)bump(k,d)},120);
+});
+['pointerup','pointerleave','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearInterval(hold);hold=null}));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg={...PRE[b.dataset.p].v};save();renderCard();build();idle()});
+
+/* audio */
+let ac=null;
+function tone(freq,dur,vol=.25){
+  if(!$('snd').checked)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
+    o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}catch(e){}
+}
+function buzz(p){if($('vib').checked&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+function say(t){if(!$('voice').checked||!window.speechSynthesis)return;try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
+
+let wake=null;
+async function lock(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
+function unlock(){try{wake?.release()}catch(e){}wake=null}
+document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')lock()});
+
+function enter(i){
+  idx=i;
+  [...$('strip').children].forEach((el,j)=>el.className=el.className.replace(/ ?(on|past)/g,'')+(j<i?' past':j===i?' on':''));
+  if(i>=segs.length){finish();return}
+  const g=segs[i];remain=g.d;endAt=performance.now()+g.d*1000;lastBeep=null;
+  setPhase(g.p);
+  const hi=g.p==='work';tone(hi?1320:660,.45,.3);buzz(hi?[300]:[120,80,120]);
+  say(hi?'Go':g.p==='prep'?'Get ready':'Rest');
+  document.body.classList.remove('flash');void document.body.offsetWidth;document.body.classList.add('flash');
+  draw();
+}
+function finish(){
+  running=false;clearInterval(timer);unlock();idx=segs.length;
+  setPhase('done');$('phase').textContent='Done';$('time').textContent='0:00';
+  $('round').textContent='Nice work';$('next').textContent='';$('arc').style.strokeDashoffset=0;
+  $('go').textContent='Again';document.body.classList.remove('run');
+  tone(880,.2);setTimeout(()=>tone(1100,.2),220);setTimeout(()=>tone(1320,.5),440);buzz([200,100,200,100,400]);say('Workout complete');
+}
+function draw(){
+  const g=segs[idx];if(!g)return;
+  $('phase').textContent=NAME[g.p];
+  $('time').textContent=fmt(remain);
+  $('round').textContent=g.r?`Round ${g.r}/${cfg.rounds}`+(cfg.sets>1?` · Set ${g.s}/${cfg.sets}`:''):(g.p==='setRest'?`Next: set ${g.s+1}/${cfg.sets}`:'');
+  $('arc').style.strokeDashoffset=C*(1-remain/g.d);
+  const n=segs[idx+1];$('next').textContent=n?`Next: ${NAME[n.p]} ${fmt(n.d)}`:'Last one';
+}
+function tick(){
+  if(!running)return;
+  remain=(endAt-performance.now())/1000;
+  const s=Math.ceil(remain);
+  if(s<=3&&s>=1&&lastBeep!==s){lastBeep=s;tone(880,.12,.2);buzz(60)}
+  if(remain<=0){enter(idx+1);return}
+  draw();
+}
+function start(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  if(idx<0||idx>=segs.length){build();enter(0)}else endAt=performance.now()+remain*1000;
+  running=true;document.body.classList.add('run');$('go').textContent='Pause';
+  clearInterval(timer);timer=setInterval(tick,100);lock();
+}
+function pause(){running=false;clearInterval(timer);$('go').textContent='Resume';unlock()}
+function idle(){
+  running=false;clearInterval(timer);unlock();idx=-1;
+  document.body.classList.remove('run');$('go').textContent='Start';
+  const first=segs[0];setPhase(first?first.p:'prep');
+  $('phase').textContent='Ready';$('time').textContent=fmt(cfg.work);
+  $('round').textContent=`${cfg.rounds} rounds`+(cfg.sets>1?` × ${cfg.sets} sets`:'');
+  $('next').textContent=`${fmt(cfg.work)} work · ${fmt(cfg.rest)} rest`;
+  $('arc').style.strokeDashoffset=0;
+  [...$('strip').children].forEach(el=>el.className=el.className.replace(/ ?(on|past)/g,''));
+}
+$('go').onclick=()=>running?pause():start();
+$('reset').onclick=idle;
+$('skip').onclick=()=>{if(idx>=0&&idx<segs.length)enter(idx+1)};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();$('go').click()}});
+['snd','vib','voice'].forEach(id=>{const el=$(id);try{const v=localStorage.getItem('ivt-'+id);if(v!==null)el.checked=v==='1'}catch(e){}el.onchange=()=>{try{localStorage.setItem('ivt-'+id,el.checked?'1':'0')}catch(e){}}});
+
+renderCard();build();idle();
+}
+</script>
+
+</body>
+</html>
